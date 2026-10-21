@@ -100,6 +100,8 @@ npm start          # starts Express on $PORT, serves API + frontend
 
 All endpoints except `/api/health` and `/api/auth/*` require an `Authorization: Bearer <token>` header.
 
+https://budgetbridge-j0x6.onrender.com/login
+
 ## 👩‍💻 Author
 
 Akshita Bhardwaj | B.Tech CSE | Graphic Era University
