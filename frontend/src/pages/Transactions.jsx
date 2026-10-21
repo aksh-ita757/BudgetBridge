@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import api, { errorMessage } from '../api';
+import { formatDate } from '../utils';
 
 const CATEGORIES = ['Food','Transport','Entertainment','Utilities','Shopping','Health','Education','Salary','Freelance','Other'];
 
@@ -8,25 +9,44 @@ export default function Transactions() {
   const [form, setForm] = useState({ title:'', amount:'', type:'expense', category:'Food', date: new Date().toISOString().split('T')[0], note:'' });
   const [showForm, setShowForm] = useState(false);
   const [filter, setFilter] = useState('all');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => { fetchTransactions(); }, []);
 
   const fetchTransactions = async () => {
-    const res = await axios.get('/api/transactions');
-    setTransactions(res.data);
+    try {
+      const res = await api.get('/api/transactions');
+      setTransactions(res.data);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not load transactions.'));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await axios.post('/api/transactions', form);
-    setForm({ title:'', amount:'', type:'expense', category:'Food', date: new Date().toISOString().split('T')[0], note:'' });
-    setShowForm(false);
-    fetchTransactions();
+    setError('');
+    setSaving(true);
+    try {
+      await api.post('/api/transactions', form);
+      setForm({ title:'', amount:'', type:'expense', category:'Food', date: new Date().toISOString().split('T')[0], note:'' });
+      setShowForm(false);
+      await fetchTransactions();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save the transaction.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async (id) => {
-    await axios.delete(`/api/transactions/${id}`);
-    fetchTransactions();
+    if (!window.confirm('Delete this transaction?')) return;
+    try {
+      await api.delete(`/api/transactions/${id}`);
+      await fetchTransactions();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not delete the transaction.'));
+    }
   };
 
   const filtered = filter === 'all' ? transactions : transactions.filter(t => t.type === filter);
@@ -38,12 +58,14 @@ export default function Transactions() {
         <button onClick={() => setShowForm(!showForm)} style={styles.addBtn}>+ Add Transaction</button>
       </div>
 
+      {error && <div style={styles.error}>{error}</div>}
+
       {showForm && (
         <form onSubmit={handleSubmit} style={styles.form}>
           <h3 style={styles.formTitle}>New Transaction</h3>
           <div style={styles.formGrid}>
             <input placeholder="Title" value={form.title} onChange={e => setForm({...form, title:e.target.value})} required style={styles.input} />
-            <input type="number" placeholder="Amount (₹)" value={form.amount} onChange={e => setForm({...form, amount:e.target.value})} required style={styles.input} />
+            <input type="number" min="0.01" step="0.01" placeholder="Amount (₹)" value={form.amount} onChange={e => setForm({...form, amount:e.target.value})} required style={styles.input} />
             <select value={form.type} onChange={e => setForm({...form, type:e.target.value})} style={styles.input}>
               <option value="expense">Expense</option>
               <option value="income">Income</option>
@@ -54,7 +76,7 @@ export default function Transactions() {
             <input type="date" value={form.date} onChange={e => setForm({...form, date:e.target.value})} style={styles.input} />
             <input placeholder="Note (optional)" value={form.note} onChange={e => setForm({...form, note:e.target.value})} style={styles.input} />
           </div>
-          <button type="submit" style={styles.submitBtn}>Save Transaction</button>
+          <button type="submit" disabled={saving} style={styles.submitBtn}>{saving ? 'Saving...' : 'Save Transaction'}</button>
         </form>
       )}
 
@@ -78,7 +100,7 @@ export default function Transactions() {
                 <td style={{...styles.td, color: t.type==='income'?'#4ade80':'#f87171', fontWeight:'600'}}>₹{Number(t.amount).toLocaleString()}</td>
                 <td style={styles.td}><span style={{...styles.badge, background: t.type==='income'?'#166534':'#7f1d1d'}}>{t.type}</span></td>
                 <td style={styles.td}>{t.category}</td>
-                <td style={styles.td}>{new Date(t.date).toLocaleDateString()}</td>
+                <td style={styles.td}>{formatDate(t.date)}</td>
                 <td style={{...styles.td, color:'#64748b'}}>{t.note || '-'}</td>
                 <td style={styles.td}><button onClick={() => handleDelete(t.id)} style={styles.deleteBtn}>✕</button></td>
               </tr>
@@ -107,5 +129,6 @@ const styles = {
   th: { textAlign:'left', padding:'14px 16px', color:'#64748b', fontSize:'0.8rem', textTransform:'uppercase', borderBottom:'1px solid #334155' },
   td: { padding:'14px 16px', borderBottom:'1px solid #0f172a', fontSize:'0.9rem' },
   badge: { padding:'3px 10px', borderRadius:'20px', fontSize:'0.75rem', fontWeight:'600' },
+  error: { background:'#7f1d1d', color:'#fca5a5', padding:'12px', borderRadius:'8px', marginBottom:'20px', fontSize:'0.88rem' },
   deleteBtn: { background:'transparent', border:'none', color:'#ef4444', cursor:'pointer', fontSize:'1rem' }
 };

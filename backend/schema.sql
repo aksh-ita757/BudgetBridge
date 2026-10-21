@@ -1,6 +1,10 @@
--- BudgetBridge Database Schema
-CREATE DATABASE IF NOT EXISTS budgetbridge;
-USE budgetbridge;
+-- BudgetBridge database schema.
+-- Safe to run more than once (every statement uses IF NOT EXISTS).
+-- Run it with:  npm run db:init   (from the backend folder)
+--
+-- Note: this file does NOT create a database. Managed providers (Aiven, etc.)
+-- give you one already; locally, create it first:
+--   mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS budgetbridge"
 
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -20,7 +24,9 @@ CREATE TABLE IF NOT EXISTS transactions (
   date DATE NOT NULL,
   note TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_tx_user_date (user_id, date),
+  INDEX idx_tx_user_type_cat (user_id, type, category)
 );
 
 CREATE TABLE IF NOT EXISTS budgets (
@@ -32,20 +38,3 @@ CREATE TABLE IF NOT EXISTS budgets (
   UNIQUE KEY unique_user_category (user_id, category),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
-
--- Sample data
-INSERT INTO users (name, email, password) VALUES
-('Akshita Bhardwaj', 'akshita@example.com', '$2a$10$examplehashedpassword');
-
-INSERT INTO transactions (user_id, title, amount, type, category, date) VALUES
-(1, 'Salary', 50000, 'income', 'Salary', '2026-03-01'),
-(1, 'Groceries', 3500, 'expense', 'Food', '2026-03-02'),
-(1, 'Netflix', 799, 'expense', 'Entertainment', '2026-03-05'),
-(1, 'Electricity Bill', 1200, 'expense', 'Utilities', '2026-03-07'),
-(1, 'Freelance Project', 15000, 'income', 'Freelance', '2026-03-10');
-
-INSERT INTO budgets (user_id, category, limit_amount) VALUES
-(1, 'Food', 8000),
-(1, 'Entertainment', 2000),
-(1, 'Utilities', 3000),
-(1, 'Transport', 2500);

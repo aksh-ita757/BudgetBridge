@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import api, { errorMessage } from '../api';
+import { formatDate } from '../utils';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -9,21 +10,28 @@ export default function Dashboard() {
   const [summary, setSummary] = useState(null);
   const [categoryData, setCategoryData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const fetch = async () => {
-      const [sum, cat] = await Promise.all([
-        axios.get('/api/dashboard/summary'),
-        axios.get('/api/transactions/by-category')
-      ]);
-      setSummary(sum.data);
-      setCategoryData(cat.data);
-      setLoading(false);
+    const load = async () => {
+      try {
+        const [sum, cat] = await Promise.all([
+          api.get('/api/dashboard/summary'),
+          api.get('/api/transactions/by-category')
+        ]);
+        setSummary(sum.data);
+        setCategoryData(cat.data);
+      } catch (err) {
+        setError(errorMessage(err, 'Could not load your dashboard.'));
+      } finally {
+        setLoading(false);
+      }
     };
-    fetch();
+    load();
   }, []);
 
   if (loading) return <div style={styles.loading}>Loading your finances...</div>;
+  if (error) return <div style={styles.loading}>{error}</div>;
 
   const monthlyChartData = MONTHS.map((m, i) => {
     const income = summary.monthlyData.find(d => d.month === i+1 && d.type === 'income');
@@ -38,15 +46,15 @@ export default function Dashboard() {
       {/* Summary Cards */}
       <div style={styles.cardRow}>
         <div style={{...styles.card, borderTop:'4px solid #4ade80'}}>
-          <div style={styles.cardLabel}>Total Income</div>
+          <div style={styles.cardLabel}>Income · This Month</div>
           <div style={{...styles.cardValue, color:'#4ade80'}}>₹{Number(summary.totalIncome).toLocaleString()}</div>
         </div>
         <div style={{...styles.card, borderTop:'4px solid #f87171'}}>
-          <div style={styles.cardLabel}>Total Expenses</div>
+          <div style={styles.cardLabel}>Expenses · This Month</div>
           <div style={{...styles.cardValue, color:'#f87171'}}>₹{Number(summary.totalExpense).toLocaleString()}</div>
         </div>
         <div style={{...styles.card, borderTop:'4px solid #60a5fa'}}>
-          <div style={styles.cardLabel}>Net Balance</div>
+          <div style={styles.cardLabel}>Net · This Month</div>
           <div style={{...styles.cardValue, color:'#60a5fa'}}>₹{Number(summary.balance).toLocaleString()}</div>
         </div>
       </div>
@@ -86,13 +94,16 @@ export default function Dashboard() {
         <table style={styles.table}>
           <thead><tr>{['Title','Amount','Type','Category','Date'].map(h => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
           <tbody>
+            {summary.recentTransactions.length === 0 && (
+              <tr><td colSpan={5} style={{...styles.td, color:'#64748b', textAlign:'center'}}>No transactions yet. Add your first one from the Transactions page.</td></tr>
+            )}
             {summary.recentTransactions.map(t => (
               <tr key={t.id} style={styles.tr}>
                 <td style={styles.td}>{t.title}</td>
                 <td style={{...styles.td, color: t.type==='income'?'#4ade80':'#f87171'}}>₹{Number(t.amount).toLocaleString()}</td>
                 <td style={styles.td}><span style={{...styles.badge, background: t.type==='income'?'#166534':'#7f1d1d'}}>{t.type}</span></td>
                 <td style={styles.td}>{t.category}</td>
-                <td style={styles.td}>{new Date(t.date).toLocaleDateString()}</td>
+                <td style={styles.td}>{formatDate(t.date)}</td>
               </tr>
             ))}
           </tbody>

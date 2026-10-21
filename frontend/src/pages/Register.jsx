@@ -35,15 +35,15 @@ export default function Register() {
 
         <form onSubmit={handleSubmit}>
           {[
-            { key:'name', label:'Full Name', type:'text', placeholder:'Akshita Bhardwaj' },
+            { key:'name', label:'Full Name', type:'text', placeholder:'Your name' },
             { key:'email', label:'Email', type:'email', placeholder:'you@example.com' },
-            { key:'password', label:'Password', type:'password', placeholder:'••••••••' },
+            { key:'password', label:'Password (min 8 characters)', type:'password', placeholder:'••••••••', minLength:8 },
             { key:'confirm', label:'Confirm Password', type:'password', placeholder:'••••••••' },
           ].map(f => (
             <div key={f.key} style={styles.field}>
               <label style={styles.label}>{f.label}</label>
               <input type={f.type} value={form[f.key]} onChange={e => setForm({...form, [f.key]: e.target.value})}
-                placeholder={f.placeholder} required style={styles.input} />
+                placeholder={f.placeholder} minLength={f.minLength} required style={styles.input} />
             </div>
           ))}
           <button type="submit" disabled={loading} style={styles.btn}>

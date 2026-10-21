@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import api, { errorMessage } from '../api';
 
 const CATEGORIES = ['Food','Transport','Entertainment','Utilities','Shopping','Health','Education','Other'];
 
@@ -7,23 +7,33 @@ export default function Budgets() {
   const [budgets, setBudgets] = useState([]);
   const [form, setForm] = useState({ category: 'Food', limit_amount: '' });
   const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => { fetchBudgets(); }, []);
 
   const fetchBudgets = async () => {
-    const res = await axios.get('/api/budgets');
-    setBudgets(res.data);
+    try {
+      const res = await api.get('/api/budgets');
+      setBudgets(res.data);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not load budgets.'));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await axios.post('/api/budgets', form);
-    setForm({ category: 'Food', limit_amount: '' });
-    setShowForm(false);
-    fetchBudgets();
+    setError('');
+    try {
+      await api.post('/api/budgets', form);
+      setForm({ category: 'Food', limit_amount: '' });
+      setShowForm(false);
+      await fetchBudgets();
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save the budget.'));
+    }
   };
 
-  const getPercent = (spent, limit) => Math.min((spent / limit) * 100, 100);
+  const getPercent = (spent, limit) => (limit > 0 ? Math.min((spent / limit) * 100, 100) : 0);
   const getColor = (pct) => pct >= 90 ? '#ef4444' : pct >= 70 ? '#fbbf24' : '#4ade80';
 
   return (
@@ -33,6 +43,8 @@ export default function Budgets() {
         <button onClick={() => setShowForm(!showForm)} style={styles.addBtn}>+ Set Budget</button>
       </div>
 
+      {error && <div style={styles.error}>{error}</div>}
+
       {showForm && (
         <form onSubmit={handleSubmit} style={styles.form}>
           <h3 style={styles.formTitle}>Set Monthly Budget</h3>
@@ -40,7 +52,7 @@ export default function Budgets() {
             <select value={form.category} onChange={e => setForm({...form, category: e.target.value})} style={styles.input}>
               {CATEGORIES.map(c => <option key={c}>{c}</option>)}
             </select>
-            <input type="number" placeholder="Limit Amount (₹)" value={form.limit_amount}
+            <input type="number" min="1" step="0.01" placeholder="Limit Amount (₹)" value={form.limit_amount}
               onChange={e => setForm({...form, limit_amount: e.target.value})} required style={styles.input} />
             <button type="submit" style={styles.submitBtn}>Save</button>
           </div>
@@ -94,5 +106,6 @@ const styles = {
   progressFill: { height:'100%', borderRadius:'99px', transition:'width 0.4s ease' },
   amounts: { display:'flex', justifyContent:'space-between', fontSize:'0.88rem' },
   alert: { marginTop:'12px', color:'#fbbf24', fontSize:'0.85rem', fontWeight:'500' },
+  error: { background:'#7f1d1d', color:'#fca5a5', padding:'12px', borderRadius:'8px', marginBottom:'20px', fontSize:'0.88rem' },
   empty: { color:'#64748b', gridColumn:'1/-1', textAlign:'center', padding:'48px', fontSize:'1rem' }
 };
